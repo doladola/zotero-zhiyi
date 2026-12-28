@@ -1,49 +1,27 @@
 """Generate stable release metadata only for a verified build."""
 import argparse
-import hashlib
-import re
+import json
 import shutil
 import tempfile
 from pathlib import Path
-
-import build
-import json
 from zipfile import ZipFile
 
+import build
 from build import ROOT, OUT
-from verify import verify, PLUGIN_ID, REPO, validate_manifest
-
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+from updates import (COMPATIBILITY, LATEST, PLUGIN_ID, RELEASES, digest, load_json,
+                     newer, package_version, validate_manifest, validate_updates)
+from verify import verify
 
 
 def metadata(package, tag):
-    with ZipFile(package) as z:
-        manifest = json.loads(z.read("manifest.json"))
-    version = validate_manifest(manifest, tag)
-    app = manifest["applications"]["zotero"]
+    version = package_version(package, tag)
     entry = {
         "version": version,
-        "update_link": f"https://github.com/{REPO}/releases/download/{tag}/{package.name}",
+        "update_link": f"{RELEASES}/download/{tag}/{package.name}",
         "update_hash": "sha256:" + digest(package),
-        "applications": {"zotero": {k: app[k] for k in ("strict_min_version", "strict_max_version")}},
+        "applications": {"zotero": COMPATIBILITY.copy()},
     }
     return {"addons": {PLUGIN_ID: {"updates": [entry]}}}
-
-
-STABLE = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
-
-
-def newer(tag, previous):
-    match = STABLE.fullmatch(tag)
-    if not match:
-        raise ValueError("Invalid stable version")
-    version = tuple(map(int, match.groups()))
-    for existing in previous:
-        prior = STABLE.fullmatch(existing)
-        if prior and version <= tuple(map(int, prior.groups())):
-            raise ValueError("Version must exceed prior stable tags and releases")
 
 
 def checksums(assets):
@@ -58,8 +36,7 @@ def validate_release(final, tag):
     sums = final / "SHA256SUMS.txt"
     if set(final.iterdir()) != {*attach, sums} or any(p.is_symlink() for p in final.iterdir()):
         raise ValueError("Unexpected release contents")
-    if json.loads(updates.read_bytes()) != metadata(package, tag):
-        raise ValueError("Incorrect update manifest")
+    validate_updates(updates.read_bytes(), package, tag)
     if sums.read_bytes() != checksums(attach).encode():
         raise ValueError("Incorrect checksums")
     # verify() has established byte equality of the nested XPI and the verified XPI.
@@ -71,35 +48,46 @@ def validate_release(final, tag):
     check(updates.read_bytes())
 
 
-def generate(tag, out=OUT):
+def generate(tag, out=OUT, *, previous):
+    newer(tag, previous)
     package = verify(out, tag)
     if "## " + tag[1:] not in (ROOT / "CHANGELOG.md").read_text("utf-8").splitlines():
         raise ValueError("Missing release notes")
     final = out / "release"
-    final.mkdir()
+    if final.exists() or final.is_symlink():
+        raise FileExistsError("Release directory already exists")
+    with tempfile.TemporaryDirectory(dir=out) as folder:
+        candidate = Path(folder) / "release"
+        candidate.mkdir()
+        _write_assets(package, tag, candidate)
+        validate_release(candidate, tag)
+        candidate.rename(final)
+
+
+def _write_assets(package, tag, final):
+    out = package.parent
     assets = [final / package.name, final / (package.stem + "-install.zip")]
     for asset in assets:
         shutil.copyfile(out / asset.name, asset)
     updates = final / "updates.json"
     updates.write_text(json.dumps(metadata(package, tag), indent=2) + "\n", "utf-8", newline="\n")
     (final / "SHA256SUMS.txt").write_bytes(checksums([*assets, updates]).encode())
-    validate_release(final, tag)
 
 
 def rehearse():
     # Never change the working manifest or leave an installable rehearsal package.
-    from verify import LATEST
     with tempfile.TemporaryDirectory() as directory:
         original = build.SRC
         try:
             build.SRC = shutil.copytree(original, Path(directory) / "src")
             manifest = build.SRC / "manifest.json"
-            data = json.loads(manifest.read_bytes())
+            data = load_json(manifest.read_bytes())
+            validate_manifest(data)
             data["applications"]["zotero"]["update_url"] = LATEST
             manifest.write_text(json.dumps(data), "utf-8")
             out = Path(directory) / "build"
             build.build(out)
-            generate("v" + data["version"], out)
+            generate("v" + data["version"], out, previous=())
         finally:
             build.SRC = original
 
@@ -116,5 +104,4 @@ if __name__ == "__main__":
     else:
         if not args.previous:
             parser.error("Provide prior release names and tags")
-        newer(args.tag, args.previous.read_text("utf-8").splitlines())
-        generate(args.tag)
+        generate(args.tag, previous=args.previous.read_text("utf-8").splitlines())
