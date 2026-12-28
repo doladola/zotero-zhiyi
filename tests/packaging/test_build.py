@@ -7,8 +7,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import build
+import updates
 import verify
-from generate_updates import digest, metadata
+from generate_updates import metadata
+from updates import digest, newer
 
 
 class Packaging(unittest.TestCase):
@@ -39,13 +41,13 @@ class Packaging(unittest.TestCase):
         app = manifest["applications"]["zotero"]
         app["update_url"] = "https://example.invalid"
         with self.assertRaises(ValueError):
-            verify.validate_manifest(manifest, tag)
-        app["update_url"] = verify.LATEST
+            updates.validate_manifest(manifest, tag)
+        app["update_url"] = updates.LATEST
         with self.assertRaises(ValueError):
-            verify.validate_manifest(manifest, "v0.0.0")
+            updates.validate_manifest(manifest, "v0.0.0")
         data["manifest.json"] = json.dumps(manifest).encode()
         self.package.write_bytes(build.archive(data))
-        info = metadata(self.package, tag)["addons"][verify.PLUGIN_ID]["updates"][0]
+        info = metadata(self.package, tag)["addons"][updates.PLUGIN_ID]["updates"][0]
         self.assertEqual(info["update_hash"], "sha256:" + digest(self.package))
         self.assertTrue(info["update_link"].endswith("/" + tag + "/" + self.package.name))
 
@@ -65,7 +67,6 @@ class Packaging(unittest.TestCase):
             verify.verify(self.out)
 
     def test_versions(self):
-        from generate_updates import newer
         newer("v1.10.0", ["v1.9.0", "v1.11.0-rc.1"])
         for tag in ["v1.9.0", "v1.8.9", "v01.2.0", "v1.2.0-beta"]:
             with self.assertRaises(ValueError):
@@ -76,11 +77,11 @@ class Packaging(unittest.TestCase):
         data = build.payload()
         manifest = json.loads(data["manifest.json"])
         tag = "v" + manifest["version"]
-        manifest["applications"]["zotero"]["update_url"] = verify.LATEST
+        manifest["applications"]["zotero"]["update_url"] = updates.LATEST
         data["manifest.json"] = json.dumps(manifest).encode()
         with patch.object(build, "payload", return_value=data), patch.object(verify, "payload", return_value=data):
             build.build(self.out)
-            release.generate(tag, self.out)
+            release.generate(tag, self.out, previous=())
             final = self.out / "release"
             self.assertEqual(len(list(final.iterdir())), 4)
             release.validate_release(final, tag)

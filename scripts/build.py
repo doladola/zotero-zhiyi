@@ -4,6 +4,8 @@ from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
+from updates import load_json, validate_manifest
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 OUT = ROOT / "dist"
@@ -32,10 +34,10 @@ def archive(entries):
 
 
 def build(out=OUT):
-    from verify import validate_manifest, verify
+    from verify import verify
 
     entries = payload()
-    version = validate_manifest(json.loads(entries["manifest.json"]))
+    version = validate_manifest(load_json(entries["manifest.json"]))
     out.mkdir(exist_ok=True, parents=True)
     package = out / f"ZhiYi-{version}.xpi"
     package.write_bytes(archive(entries))
