@@ -14,6 +14,8 @@
 
 开启自动翻译后，新增的个人库文献（包括同步导入）会将待译标题和摘要发往你配置的服务，可能产生费用。不会发送 PDF 和笔记。密钥由本地登录管理器按端点保存；清空并保存可删除当前端点密钥。译文保存在 Extra，可随元数据同步，卸载后仍保留。
 
-当前版本仅手动更新。开源许可与公开发布尚待确认。
+当前为私有开发阶段，尚未公开发布。v1.0.2 仅支持手动安装更新。开发构建仅供隔离测试。
+
+[文档目录](docs/README.md) · [隐私说明](docs/privacy.md) · [参与开发](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [MIT 许可](LICENSE)
 
 [开发与测试](docs/development.md) · [设计](docs/architecture.md) · [需求](docs/requirements.md) · [变更](CHANGELOG.md)

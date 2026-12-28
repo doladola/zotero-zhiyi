@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+while read -r ref oid remote target; do
+  case "$oid" in *[!0]*) "${ZHIYI_PYTHON:-python}" scripts/check_privacy.py --history --revision "$oid" ;; esac
+done

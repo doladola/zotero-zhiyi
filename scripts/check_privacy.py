@@ -1,0 +1,121 @@
+"""Scan tracked content and staged Git blobs without printing matching data."""
+import argparse
+import os
+import re
+import subprocess
+from pathlib import Path
+from zipfile import ZipFile
+
+PRIVATE = re.compile(
+    rb"(?i)(?:(?<![\w])(?:[a-z]:[\\/]|\\\\[\w.-]+\\|/(?:home|users)/[^/\s]+/)"
+    rb"|(?:^|[{\s,])[\x22']?(?:computername|hostname|username|device[_-]?id)[\x22']?\s*[:=]\s*[\x22']?[\w.-]+"
+    rb"|(?:gh[pousr]_|github_pat_|sk-)[a-z0-9_-]{16,}"
+    rb"|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    rb"|(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3})"
+)
+MAIL = re.compile(rb"(?i)[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
+ALLOWED = {b"users.noreply.github.com", b"users.invalid", b"example.org",
+           b"example.com", b"local.zotero", b"mozilla.org"}
+
+
+def check(data):
+    hints = os.getenv("ZHIYI_PRIVATE_TERMS", "").splitlines()
+    if (any(term.strip().lower().encode() in data.lower() for term in hints if term.strip())
+            or PRIVATE.search(data) or b"\0" in data or
+            any(host.lower() not in ALLOWED for host in MAIL.findall(data))):
+        raise ValueError("Potential private data or binary detected. Inspect locally.")
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+
+def check_name(raw):
+    check(raw)
+    path = Path(raw.decode())
+    forbidden = {".sqlite", ".xpi", ".log", ".zip", ".pem", ".key", ".har", ".dmp"}
+    if (path.suffix.lower() in forbidden or path.name.lower().startswith(".env")
+            or any(part.lower() in {"profiles", ".local", "dist"} for part in path.parts)):
+        raise ValueError("Private or generated file tracked")
+
+
+def identity(value):
+    if value == b"GitHub <noreply@" b"github.com>":
+        return
+    check(value)
+    match = re.fullmatch(rb"([\w-]+(?:\[bot\])?) <(?:\d+\+)?([\w-]+(?:\[bot\])?)@users\.noreply\.github\.com>", value)
+    if not match or (match[1] != b"ZhiYi" and match[1].lower() != match[2].lower()):
+        raise ValueError("Unapproved commit identity. Check name and noreply address locally.")
+
+
+def history_scan(revisions):
+    # Include merge resolutions and deleted files, without checking out historic revisions.
+    seen = set()
+    for commit in git("rev-list", *revisions).decode().splitlines():
+        header = git("show", "-s", "--format=%an <%ae>%n%cn <%ce>%n%B", commit)
+        author, committer, message = header.split(b"\n", 2)
+        identity(author)
+        identity(committer)
+        check(message)
+        for row in git("ls-tree", "-rz", commit).split(b"\0"):
+            if not row:
+                continue
+            info, name = row.split(b"\t", 1)
+            check_name(name)
+            mode, kind, oid = info.split()
+            if kind != b"blob" or not mode.startswith(b"100"):
+                raise ValueError("Unexpected file type in history")
+            seen.add(oid)
+    if seen:
+        blobs = subprocess.run(["git", "cat-file", "--batch"], input=b"\n".join(seen)+b"\n",
+                               stdout=subprocess.PIPE, check=True).stdout
+        pos = 0
+        for _ in seen:
+            end = blobs.index(b"\n", pos)
+            size = int(blobs[pos:end].split()[-1])
+            check(blobs[end+1:end+1+size])
+            pos = end+size+2
+
+
+def scan(staged=False, history=False, dist=False, pr_merge=False, revision=None):
+    if staged:
+        for role in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+            identity(git("var", role).split(b">", 1)[0]+b">")
+    for name in git("ls-files", "-z").split(b"\0"):
+        if not name:
+            continue
+        check_name(name)
+        path = Path(name.decode())
+        if path.is_symlink():
+            raise ValueError("Unexpected symbolic link")
+        check(git("show", ":" + path.as_posix()) if staged else path.read_bytes())
+    if history:
+        history_scan(["HEAD^1", "HEAD^2"] if pr_merge else [revision or "HEAD"])
+    if dist:
+        from verify import verify
+        from generate_updates import validate_release
+        package = verify()
+        final = package.parent / "release"
+        if final.exists():
+            validate_release(final, "v" + package.stem.removeprefix("ZhiYi-"))
+        with ZipFile(package) as z:
+            for name in z.namelist():
+                check(z.read(name))
+        for name in ("updates.json", "SHA256SUMS.txt"):
+            file = Path("dist") / name
+            if file.exists():
+                check(file.read_bytes())
+
+
+def validate_oid(value):
+    if not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", value):
+        raise ValueError("Invalid revision")
+    return value
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    for flag in ("staged", "history", "dist", "pr-merge"):
+        parser.add_argument("--" + flag, action="store_true")
+    parser.add_argument("--revision", type=validate_oid)
+    scan(**vars(parser.parse_args()))

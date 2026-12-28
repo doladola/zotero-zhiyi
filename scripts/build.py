@@ -1,22 +1,50 @@
-"""Build the plugin from source using only Python's standard library."""
+"""Assemble the Zotero entry point and reproducible installation archives."""
 import json
+from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
-root = Path(__file__).resolve().parents[1]
-src = root / "src"
-out = root / "dist"
-out.mkdir(exist_ok=True)
-version = json.loads((src / "manifest.json").read_text(encoding="utf-8"))["version"]
-package = out / f"ZhiYi-{version}.xpi"
-files = ["bootstrap.js", "icon.svg", "manifest.json", "settings.js",
-         "settings.xhtml", "locale/en-US/zhiyi.ftl"]
-with ZipFile(package, "w") as archive:
-    for name in files:
-        archive.writestr(ZipInfo(name), (src / name).read_bytes(), compress_type=ZIP_DEFLATED)
-with ZipFile(package) as archive:
-    if archive.testzip() or set(archive.namelist()) != set(files):
-        raise ValueError("Invalid XPI")
-with ZipFile(package.with_name(package.stem + "-install.zip"), "w") as archive:
-    archive.writestr(ZipInfo(package.name), package.read_bytes())
-print(package)
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+OUT = ROOT / "dist"
+MODULES = json.loads((ROOT / "scripts/modules.json").read_text("utf-8"))
+ASSETS = ["icon.svg", "manifest.json", "settings.js", "settings.xhtml",
+          "locale/en-US/zhiyi.ftl"]
+
+
+def payload():
+    names = ASSETS + MODULES
+    actual = {p.relative_to(SRC).as_posix() for p in SRC.rglob("*") if p.is_file()}
+    if len(set(names)) != len(names) or actual != set(names):
+        raise ValueError("Unexpected, missing or duplicate source")
+    bundle = "\n;\n".join((SRC / name).read_text("utf-8") for name in MODULES)
+    return {"bootstrap.js": bundle.encode(), **{k: (SRC / k).read_bytes() for k in ASSETS}}
+
+
+def archive(entries):
+    data = BytesIO()
+    with ZipFile(data, "w") as target:
+        for name, content in entries.items():
+            info = ZipInfo(name)
+            info.create_system = 3
+            target.writestr(info, content, compress_type=ZIP_DEFLATED)
+    return data.getvalue()
+
+
+def build(out=OUT):
+    from verify import validate_manifest, verify
+
+    entries = payload()
+    version = validate_manifest(json.loads(entries["manifest.json"]))
+    out.mkdir(exist_ok=True, parents=True)
+    package = out / f"ZhiYi-{version}.xpi"
+    package.write_bytes(archive(entries))
+    package.with_suffix(".js").write_bytes(entries["bootstrap.js"])
+    package.with_name(package.stem + "-install.zip").write_bytes(
+        archive({package.name: package.read_bytes()}))
+    verify(out)
+    return package
+
+
+if __name__ == "__main__":
+    print(build().name)

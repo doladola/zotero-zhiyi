@@ -1,0 +1,24 @@
+name: 缺陷报告
+description: 请使用合成数据复现问题，不要提交日志、密钥或真实文献。
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: 知译和 Zotero 版本
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 最小复现步骤
+      description: 仅使用虚构文献，省略用户名、路径和设备标识。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 期望与实际结果
+    validations:
+      required: true

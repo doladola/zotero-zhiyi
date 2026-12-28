@@ -9,3 +9,13 @@ node_modules/
 .DS_Store
 .vscode/
 .idea/
+coverage/
+.nyc_output/
+*.pem
+*.key
+*.sqlite-*
+*.sqlite.*
+profiles/
+.local/
+*.dmp
+*.har

@@ -1,0 +1,21 @@
+{
+  "name": "zotero-zhiyi",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "format": "prettier --write src tests eslint.config.mjs",
+    "lint": "prettier --check src tests eslint.config.mjs && eslint src tests",
+    "test": "node --test \"tests/**/*.test.cjs\"",
+    "coverage": "node --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test-coverage-lines=85 --test-coverage-branches=80 --test \"tests/**/*.test.cjs\"",
+    "coverage:core": "node --experimental-test-coverage --test-coverage-include=\"src/core/*.js\" --test-coverage-lines=95 --test-coverage-branches=90 --test \"tests/**/*.test.cjs\"",
+    "coverage:services": "node --experimental-test-coverage --test-coverage-include=\"src/services/*.js\" --test-coverage-lines=90 --test-coverage-branches=85 --test \"tests/**/*.test.cjs\""
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "prettier": "3.10.3"
+  }
+}

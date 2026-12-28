@@ -1,0 +1,8 @@
+[
+  "core/validation.js",
+  "services/client.js",
+  "core/items.js",
+  "services/queue.js",
+  "ui/extra.js",
+  "bootstrap.js"
+]
