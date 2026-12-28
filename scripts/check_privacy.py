@@ -57,6 +57,32 @@ def identity(value):
         raise ValueError("Potential machine-local Git address. Check Git email locally.")
 
 
+BOT_AUTHOR = b"dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>"
+WEB_COMMITTER = b"GitHub <noreply@" + b"github.com>"
+BOT_SIGNOFF = b"\n\nSigned-off-by: dependabot[bot] <support@" + b"github.com>"
+
+
+def check_message(commit, author, committer, message):
+    """Only exempt the exact final trailer of a GitHub-verified bot commit."""
+    body = message.rstrip(b"\n")
+    if author != BOT_AUTHOR or committer != WEB_COMMITTER or not body.endswith(BOT_SIGNOFF):
+        check(message)
+        return
+    check_sensitive(message)
+    check(body.removesuffix(BOT_SIGNOFF))
+    oid = validate_oid(commit)
+    query = (f'.sha == "{oid}" and .author.login == "dependabot[bot]" '
+             'and .committer.login == "web-flow" and .commit.verification.verified == true')
+    try:
+        verified = subprocess.check_output(
+            ["gh", "api", "--hostname", "github.com", "repos/doladola/zotero-zhiyi/commits/" + oid,
+             "--jq", query], stderr=subprocess.DEVNULL, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("Cannot verify Dependabot commit with GitHub CLI") from None
+    if verified.strip() != b"true":
+        raise ValueError("Unverified Dependabot signature")
+
+
 def history_scan(revisions):
     # Include merge resolutions and deleted files, without checking out historic revisions.
     seen = set()
@@ -65,7 +91,7 @@ def history_scan(revisions):
         author, committer, message = header.split(b"\n", 2)
         identity(author)
         identity(committer)
-        check(message)
+        check_message(commit, author, committer, message)
         for row in git("ls-tree", "-rz", commit).split(b"\0"):
             if not row:
                 continue
