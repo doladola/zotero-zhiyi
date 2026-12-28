@@ -16,13 +16,19 @@ PRIVATE = re.compile(
 MAIL = re.compile(rb"(?i)[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
 ALLOWED = {b"users.noreply.github.com", b"users.invalid", b"example.org",
            b"example.com", b"local.zotero", b"mozilla.org"}
+GIT_IDENTITY = re.compile(rb"([^<>\x00-\x1f]+) <([^<>\s@]+@[^<>\s@.]+(?:\.[^<>\s@.]+)+)>")
+
+
+def check_sensitive(data):
+    hints = os.getenv("ZHIYI_PRIVATE_TERMS", "").splitlines()
+    if (any(term.strip().lower().encode() in data.lower() for term in hints if term.strip())
+            or PRIVATE.search(data) or b"\0" in data):
+        raise ValueError("Potential private data or binary detected. Inspect locally.")
 
 
 def check(data):
-    hints = os.getenv("ZHIYI_PRIVATE_TERMS", "").splitlines()
-    if (any(term.strip().lower().encode() in data.lower() for term in hints if term.strip())
-            or PRIVATE.search(data) or b"\0" in data or
-            any(host.lower() not in ALLOWED for host in MAIL.findall(data))):
+    check_sensitive(data)
+    if any(host.lower() not in ALLOWED for host in MAIL.findall(data)):
         raise ValueError("Potential private data or binary detected. Inspect locally.")
 
 
@@ -40,12 +46,15 @@ def check_name(raw):
 
 
 def identity(value):
-    if value == b"GitHub <noreply@" b"github.com>":
-        return
-    check(value)
-    match = re.fullmatch(rb"([\w-]+(?:\[bot\])?) <(?:\d+\+)?([\w-]+(?:\[bot\])?)@users\.noreply\.github\.com>", value)
-    if not match or (match[1] != b"ZhiYi" and match[1].lower() != match[2].lower()):
-        raise ValueError("Unapproved commit identity. Check name and noreply address locally.")
+    """Only the address in Git author/committer metadata may use other domains."""
+    match = GIT_IDENTITY.fullmatch(value)
+    if not match or not match[1].strip():
+        raise ValueError("Malformed Git identity. Check Git name and email locally.")
+    name, address = match.groups()
+    check(name)
+    check_sensitive(address)
+    if address.lower().endswith((b".local", b".localdomain", b".localhost", b".home.arpa")):
+        raise ValueError("Potential machine-local Git address. Check Git email locally.")
 
 
 def history_scan(revisions):
