@@ -23,3 +23,5 @@
 ## 离线验证
 
 运行 `python -m unittest discover -s tests/packaging` 和 `python scripts/generate_updates.py --rehearse`。演练先校验源码配置，只在临时副本替换更新地址，使用空历史模拟首次发行，结束后清理。它无法验证匿名 HTTPS 访问、重定向或 Zotero 实际升级。后续需使用隔离配置和合成数据单独验收。
+
+本机 HTTPS 验证步骤见[隔离更新测试](upgrade-testing.md)。
