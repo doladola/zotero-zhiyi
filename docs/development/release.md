@@ -6,10 +6,16 @@
 2. 在隔离环境验证稳定更新地址、HTTPS 重定向、清单及下载。拟用 `https://github.com/doladola/zotero-zhiyi/releases/latest/download/updates.json`。私有仓库无法提供匿名更新。验证前保留占位值。
 3. 通过版本 PR 同步 manifest、CHANGELOG、兼容范围和白名单。执行开发指南全部检查，运行 `python scripts/generate_updates.py --rehearse`。演练在临时目录替换占位地址并验证四个附件，随后清理，不使用发行权限。正式路径使用 `python scripts/generate_updates.py --tag vX.Y.Z --previous prior-tags.txt`，以远程版本标签和已有 Release 名下的标签作为逐行输入，排除刚创建的目标标签。占位 URL 或标签不匹配必须失败。
 4. 只有通过审核并获得授权后才推送新标签。Actions 重新测试，构建 XPI、安装 ZIP、updates.json 和 SHA256SUMS.txt，创建草稿。核对 SHA-256、变更说明和插件 ID。
-5. 正式发布单独批准。发布后匿名获取清单和指定版本 XPI，验证哈希，实测更新和重启。1.0.2 用户需手动安装一次带有效地址的版本。
+5. 正式发布单独批准。发布后匿名获取清单和指定版本 XPI，验证哈希，实测更新和重启。1.0.2 和私有 1.1.0 用户需手动安装一次带有效地址的更高版本。
 6. 故障时停止后续发行，提供历史安装包并以更高补丁版本修复。不得替换同版本附件。
 
 版本排序、清单字段和失败处理详见[更新清单校验](upgrades.md)。
+
+## 私有手动安装包
+
+按[开发指南](../development.md)完成验证。候选版本必须对应 CHANGELOG 中首个已编号标题，历史版本按数值严格递减。核对安装 XPI、包含同一 XPI 的 ZIP 及 SHA256SUMS.txt。使用单独目录存放这三个文件，运行 `python scripts/candidate.py --check-download 目录`。主分支 CI 还会下载本次 test-build 验证内容，并在临时目录演练正式发行。产物限期保留，不能用临时下载地址充当自动更新源。
+
+1.1.0 保留占位地址，不得为其创建正式发行。开源由维护者操作。匿名 HTTPS 验收和启用更新地址需单独安排。正式更新必须选择更高版本，避免覆盖私有版本。
 
 ## 权限与产物
 

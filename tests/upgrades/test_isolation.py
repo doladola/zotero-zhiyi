@@ -1,11 +1,14 @@
 import unittest
 from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 import build
 from updates import load_json, validate_manifest
 
 from .fixtures import environment
+from .native import PROBE_ID, prepare
 
 
 class Isolation(unittest.TestCase):
@@ -13,6 +16,23 @@ class Isolation(unittest.TestCase):
     def setUpClass(cls):
         cls.original = build.payload()
         cls.lab = cls.enterClassContext(environment())
+
+    def test_native_probe_is_isolated(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            profile = prepare(root, self.lab)
+            prefs = (profile / "user.js").read_text("ascii")
+            self.assertIn('"extensions.zotero.sync.autoSync", false', prefs)
+            self.assertIn('"extensions.zotero.httpServer.enabled", false', prefs)
+            self.assertIn('"extensions.zotero.useDataDir", true', prefs)
+            self.assertTrue((root / "data").is_dir())
+            probe = profile / "extensions" / f"{PROBE_ID}.xpi"
+            with ZipFile(probe) as archive:
+                self.assertEqual(set(archive.namelist()), {"manifest.json", "bootstrap.js"})
+                self.assertNotIn(b"PRIVATE KEY", archive.read("bootstrap.js"))
+            self.assertEqual(self.original, build.payload())
+            with self.assertRaises(FileExistsError):
+                prepare(root, self.lab)
 
     def test_only_loopback(self):
         for server in (self.lab.origin, self.lab.assets):

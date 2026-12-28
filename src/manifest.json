@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "知译 · Zotero 中文标题与摘要",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "自动翻译个人库新增文献，保留原文。",
   "author": "ZhiYi",
   "applications": {

@@ -18,5 +18,9 @@ export default [
       "no-unused-vars": ["error", { vars: "local" }],
     },
   },
+  {
+    files: ["tests/upgrades/probe.js"],
+    languageOptions: { sourceType: "script" },
+  },
   { files: ["tests/**/*.cjs"], languageOptions: { globals: globals.node } },
 ];
