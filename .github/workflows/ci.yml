@@ -42,7 +42,10 @@ jobs:
         run: python -m unittest discover -s tests/upgrades -t tests
       - run: python scripts/build.py && node --check dist/*.js
       - run: ZHIYI_BUNDLE="$(echo dist/*.js)" npm test
-      - run: python scripts/verify.py && python scripts/check_privacy.py --dist
+      - run: python scripts/verify.py && python scripts/candidate.py && python scripts/check_privacy.py --dist
+      - name: Rehearse release on main without publishing
+        if: matrix.os == 'ubuntu-latest' && github.ref == 'refs/heads/main'
+        run: python scripts/generate_updates.py --rehearse && git diff --exit-code
       - run: echo "Passed lint, tests, isolated HTTPS upgrades, coverage gates, archive and privacy checks on ${{ matrix.os }}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
@@ -51,7 +54,18 @@ jobs:
           path: |
             dist/*.xpi
             dist/*-install.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
           retention-days: 3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
+        with:
+          name: test-build
+          path: downloaded
+          digest-mismatch: error
+      - name: Validate downloaded installation assets
+        if: matrix.os == 'ubuntu-latest' && github.event_name != 'pull_request'
+        run: python scripts/candidate.py --check-download downloaded
 
   artifact-roundtrip:
     runs-on: ubuntu-latest

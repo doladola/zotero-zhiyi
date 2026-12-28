@@ -1,4 +1,5 @@
 """Loopback-only HTTPS routes with explicit faults and no request logging."""
+import json
 from contextlib import contextmanager
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +19,26 @@ class Reply:
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+    def do_POST(self):
+        # Only the synthetic Zotero smoke test may submit a translation.
+        if (self.path != "/chat/completions" or self.path not in self.server.routes
+                or self.headers.get("Authorization") != "Bearer synthetic-test-value"):
+            self.send_error(403)
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 16384:
+                raise ValueError()
+            data = json.loads(self.rfile.read(size))
+            if (data["model"] != "fixture" or data["stream"] is not False
+                    or json.loads(data["messages"][-1]["content"]) !=
+                    {"title": "Sample article", "abstract": "Sample abstract"}):
+                raise ValueError()
+        except (KeyError, IndexError, TypeError, ValueError):
+            self.send_error(400)
+            return
+        self.do_GET()
 
     def do_GET(self):
         self.server.requests.append(self.path)
