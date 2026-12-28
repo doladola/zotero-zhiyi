@@ -4,10 +4,21 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions-routine:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      actions-major:
+        patterns: ["*"]
+        update-types: ["major"]
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     groups:
-      development:
+      development-routine:
+        dependency-type: development
+        update-types: ["minor", "patch"]
+      development-major:
+        update-types: ["major"]
         dependency-type: development
