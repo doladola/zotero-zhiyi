@@ -1,6 +1,6 @@
 <html:div xmlns:html="http://www.w3.org/1999/xhtml" id="zy-panel" style="display:grid;gap:10px;max-width:660px;padding:10px;line-height:1.55">
 <html:strong>翻译接口 · Chat Completions</html:strong>
-<html:div>只发送标题和摘要。保存后，个人库新增条目（含同步导入）将按下方设置处理。请确认服务商允许处理这些内容。</html:div>
+<html:div>文献内容仅发送待译标题和摘要。请求还包含模型、提示词、额外参数及必要的认证信息。请勿将密钥填入地址、提示词或额外参数。</html:div>
 <html:label for="zy-base">Base URL　含版本路径</html:label>
 <html:input id="zy-base" placeholder="https://api.openai.com/v1" dir="ltr"/>
 <html:label for="zy-key">API Key　无密钥服务可留空，按地址保存</html:label>
@@ -8,6 +8,7 @@
 <html:label for="zy-model">模型名称</html:label>
 <html:input id="zy-model" placeholder="服务商提供的模型 ID"/>
 <html:label><html:input type="checkbox" id="zy-auto"/> 自动翻译新增文献，跳过已有译文</html:label>
+<html:div>勾选并保存后，个人库新增文献（含同步导入）将自动发送到上方配置的服务，可能产生费用。请先确认服务商的数据保存政策及你对文献内容的处理权限。关闭自动翻译不影响手动补译。</html:div>
 <html:label for="zy-params">额外请求参数 · JSON</html:label>
 <html:textarea id="zy-params" rows="3" dir="ltr"/>
 <html:div>按接口能力选择推理参数。默认不传厂商专用参数，始终过滤推理内容。</html:div>

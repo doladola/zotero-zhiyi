@@ -10,6 +10,11 @@ for (const host of ["localhost", "127.0.0.1", "[::1]"])
     ),
   );
 for (const url of [
+  "https://example.org/v1?",
+  "https://example.org/v1#",
+  "https://example.org/v1?#",
+  "https://example.org/v1/client_secret/fixture",
+  "https://example.org/v1/token=fixture",
   "http://example.org",
   "https://example.org?x=1",
   "https://example.org/#x",
@@ -101,6 +106,12 @@ for (const choice of [
     assert.throws(() => parse({ choices: [choice] }, { title: "Test" })),
   );
 for (const key of [
+  "client_secret",
+  "refresh_token",
+  "X-Api-Key",
+  "auth",
+  "Proxy.Authorization",
+  "ａｐｉ＿ｋｅｙ",
   "Authorization",
   "apiKey",
   "API_KEY",
@@ -131,3 +142,20 @@ for (const extra of [
     assert.equal(api.merge(extra, "title", "新"), extra);
   });
 }
+
+test("safe generation parameters remain usable", () => {
+  const params = {
+    max_tokens: 500,
+    max_completion_tokens: 1000,
+    reasoning_effort: "low",
+    thinking: { type: "disabled" },
+  };
+  assert.equal(
+    validate({
+      base: "https://example.org",
+      model: "test",
+      params: JSON.stringify(params),
+    }).max_tokens,
+    500,
+  );
+});

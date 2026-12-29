@@ -74,6 +74,12 @@ def _write_assets(package, tag, final):
     (final / "SHA256SUMS.txt").write_bytes(checksums([*assets, updates]).encode())
 
 
+def generate_public(tag, previous):
+    # The private baseline has no remote tag and must never be reused.
+    newer(tag, ("v1.1.0",))
+    generate(tag, previous=previous)
+
+
 def rehearse():
     # Never change the working manifest or leave an installable rehearsal package.
     with tempfile.TemporaryDirectory() as directory:
@@ -104,4 +110,4 @@ if __name__ == "__main__":
     else:
         if not args.previous:
             parser.error("Provide prior release names and tags")
-        generate(args.tag, previous=args.previous.read_text("utf-8").splitlines())
+        generate_public(args.tag, previous=args.previous.read_text("utf-8").splitlines())

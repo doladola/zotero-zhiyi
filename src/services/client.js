@@ -3,7 +3,7 @@ const maxResponseBytes = 2 * 1024 * 1024;
 async function readResponse(r) {
   if (Number(r.headers?.get("content-length")) > maxResponseBytes)
     throw Error("响应过大");
-  if (!r.body?.getReader) return r.json();
+  if (typeof r.body?.getReader !== "function") throw Error("无法安全读取响应");
   const reader = r.body.getReader();
   const decoder = new TextDecoder();
   let size = 0,

@@ -60,15 +60,17 @@ function fixture(overrides = {}) {
   };
   const response = {
     ok: true,
-    json: async () => ({
-      choices: [
-        {
-          message: {
-            content: JSON.stringify({ title: "标题", abstract: "摘要" }),
+    get body() {
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({ title: "标题", abstract: "摘要" }),
+            },
           },
-        },
-      ],
-    }),
+        ],
+      }).body;
+    },
   };
   const api = runtime({
     Zotero,
