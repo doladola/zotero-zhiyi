@@ -1,5 +1,6 @@
 """Scan tracked content and staged Git blobs without printing matching data."""
 import argparse
+import hashlib
 import os
 import re
 import subprocess
@@ -34,6 +35,19 @@ def check(data):
 
 def git(*args):
     return subprocess.check_output(["git", *args])
+
+
+# Only the visually reviewed README screenshot, never a blanket PNG exception.
+OVERVIEW = b"docs/assets/overview.png"
+OVERVIEW_SHA256 = "a6399fecc4f82c3c262081e2596ed13e40256c8571f0508413704c8c380942cd"
+
+
+def check_file(name, data):
+    if name == OVERVIEW:
+        if hashlib.sha256(data).hexdigest() != OVERVIEW_SHA256:
+            raise ValueError("Review the README screenshot before updating its digest")
+        return
+    check(data)
 
 
 def check_name(raw):
@@ -85,7 +99,7 @@ def check_message(commit, author, committer, message):
 
 def history_scan(revisions):
     # Include merge resolutions and deleted files, without checking out historic revisions.
-    seen = set()
+    seen = {}
     for commit in git("rev-list", *revisions).decode().splitlines():
         header = git("show", "-s", "--format=%an <%ae>%n%cn <%ce>%n%B", commit)
         author, committer, message = header.split(b"\n", 2)
@@ -100,15 +114,17 @@ def history_scan(revisions):
             mode, kind, oid = info.split()
             if kind != b"blob" or not mode.startswith(b"100"):
                 raise ValueError("Unexpected file type in history")
-            seen.add(oid)
+            seen.setdefault(oid, set()).add(name)
     if seen:
         blobs = subprocess.run(["git", "cat-file", "--batch"], input=b"\n".join(seen)+b"\n",
                                stdout=subprocess.PIPE, check=True).stdout
         pos = 0
-        for _ in seen:
+        for names in seen.values():
             end = blobs.index(b"\n", pos)
             size = int(blobs[pos:end].split()[-1])
-            check(blobs[end+1:end+1+size])
+            data = blobs[end+1:end+1+size]
+            for name in names:
+                check_file(name, data)
             pos = end+size+2
 
 
@@ -123,7 +139,7 @@ def scan(staged=False, history=False, dist=False, pr_merge=False, revision=None)
         path = Path(name.decode())
         if path.is_symlink():
             raise ValueError("Unexpected symbolic link")
-        check(git("show", ":" + path.as_posix()) if staged else path.read_bytes())
+        check_file(name, git("show", ":" + path.as_posix()) if staged else path.read_bytes())
     if history:
         history_scan(["HEAD^1", "HEAD^2"] if pr_merge else [revision or "HEAD"])
     if dist:
