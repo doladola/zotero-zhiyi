@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "知译 · Zotero 中文标题与摘要",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "自动翻译个人库新增文献，保留原文。",
   "author": "ZhiYi",
   "applications": {
@@ -9,7 +9,7 @@
       "id": "zhiyi@local.zotero",
       "strict_min_version": "11.0",
       "strict_max_version": "11.0.*",
-      "update_url": "https://zhiyi.invalid/updates.json"
+      "update_url": "https://github.com/doladola/zotero-zhiyi/releases/latest/download/updates.json"
     }
   },
   "icons": {
