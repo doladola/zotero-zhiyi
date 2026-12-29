@@ -1,3 +1,4 @@
+import hashlib
 import os
 import subprocess
 import sys
@@ -15,6 +16,18 @@ EMAIL = b"contributor+git@" + b"mail.test"
 
 
 class Privacy(unittest.TestCase):
+    def test_only_reviewed_overview_at_its_original_path_is_allowed(self):
+        name = b"docs/assets/overview.png"
+        data = b"synthetic\0image"
+        with patch.object(check_privacy, "OVERVIEW_SHA256", hashlib.sha256(data).hexdigest()):
+            check_privacy.check_file(name, data)
+            with self.assertRaises(ValueError):
+                check_privacy.check_file(name, data + b"changed")
+            with self.assertRaises(ValueError):
+                check_privacy.check_file(b"docs/assets/copy.png", data)
+        with self.assertRaises(ValueError):
+            check(data)
+
     def test_private_values(self):
         for value in [b"C:" + b"/Users/fixture", b"/home" + b"/fixture/private",
                       b"mock@" + b"private.test", b"192." + b"168.1.1",

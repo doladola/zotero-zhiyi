@@ -1,4 +1,4 @@
-<p align="center"><sub>〔Logo 占位〕</sub></p>
+<p align="center"><img src="src/icon.svg" width="96" height="96" alt="知译"></p>
 
 <h1 align="center">知译 · ZhiYi</h1>
 
@@ -18,8 +18,7 @@
   <a href="#参与贡献">参与贡献</a>
 </p>
 
-<!-- 用隔离配置和合成文献的实机截图替换下方占位，保留描述性的替代文字。 -->
-<p align="center"><em>〔界面截图占位 · 左侧文献列表并排显示原始标题与中文标题，右侧展示中文摘要〕</em></p>
+[![Zotero 文献列表并排显示中文标题和英文原标题，右侧展示所选论文的中文摘要](docs/assets/overview.png)](docs/assets/overview.png)
 
 > **当前状态**　仓库包含尚未发布的开发版改动。私有安装包 v1.1.0 需手动安装，暂无公开下载或正式自动更新通道。[查看版本记录](CHANGELOG.md)
 
