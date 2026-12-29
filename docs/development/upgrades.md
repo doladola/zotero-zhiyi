@@ -5,9 +5,9 @@
 ## 版本与来源
 
 - Manifest 版本号使用三段 ASCII 十进制数字，每段只有零本身可用零开头。标签必须是对应的 `vX.Y.Z`，拒绝预发布后缀和构建元数据。
-- 按三段整数依次比较，例如 `v1.10.0` 高于 `v1.9.9`。候选版本必须高于全部历史稳定版本。其他格式的历史标签不参与排序。
+- 按三段整数依次比较，例如 `v1.10.0` 高于 `v1.9.9`。正式生成的候选版本必须高于私有基线 1.1.0 和全部历史稳定版本。其他格式的历史标签不参与排序。
 - 正式生成时，按[发行手册](release.md)通过 `--previous` 提供每行一个的历史标签，包含已有 Release 的标签。只排除本次新建的 Git 标签，保留同名历史 Release 以检测重发。脚本不联网，无法判断输入是否完整。
-- 开发构建允许占位地址 `https://zhiyi.invalid/updates.json`。发行构建只接受 `https://github.com/doladola/zotero-zhiyi/releases/latest/download/updates.json`。在完成在线验收前保留源码中的占位地址。
+- 开发构建允许占位地址 `https://zhiyi.invalid/updates.json`。发行构建只接受 `https://github.com/doladola/zotero-zhiyi/releases/latest/download/updates.json`。首次发行前保留占位地址，直至获批的公开版本 PR。公开后按发行手册立即验证真实匿名链路。
 
 ## 最终附件
 

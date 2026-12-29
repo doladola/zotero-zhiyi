@@ -21,7 +21,7 @@ async function active(version) {
   }
   throw Error("inactive");
 }
-async function seed() {
+async function seed(auto) {
   const api = Zotero.ZhiYiLocal;
   await api.save(
     { ...api.defaults, auto: false, base, model: "fixture" },
@@ -34,11 +34,13 @@ async function seed() {
   item.setField("extra", extra);
   await item.saveTx();
   Services.prefs.setIntPref("test.zhiyi.item", item.id);
+  if (auto) await api.save({ ...api.read(), auto: true }, secret);
+  Services.prefs.setBoolPref("test.zhiyi.auto", auto);
 }
 async function retained() {
   const api = Zotero.ZhiYiLocal;
   ensure(
-    api.read().auto === false &&
+    api.read().auto === Services.prefs.getBoolPref("test.zhiyi.auto") &&
       api.read().base === base &&
       api.read().model === "fixture",
   );
@@ -69,6 +71,19 @@ async function candidate(addon) {
 }
 async function translateFixture() {
   const api = Zotero.ZhiYiLocal;
+  for (const action of ["save", "test"]) {
+    let rejected = false;
+    try {
+      await api[action](
+        { ...api.read(), params: '{"nested":[{"client_secret":"fixture"}]}' },
+        "",
+      );
+    } catch {
+      rejected = true;
+    }
+    ensure(rejected);
+    await retained();
+  }
   await api.save({ ...api.read(), auto: true }, secret);
   const item = new Zotero.Item("journalArticle");
   item.libraryID = Zotero.Libraries.userLibraryID;
@@ -109,7 +124,9 @@ async function exercise(mark) {
       .getService(Ci.nsIX509CertDB)
       .addCertFromBase64(cfg.ca, "C,,");
     await mark("seed");
-    await seed();
+    if (phase === "incompatible")
+      ensure(Zotero.ZhiYiLocal.read().auto === false);
+    await seed(phase === "incompatible");
   }
   await retained();
   if (phase === "manual") {

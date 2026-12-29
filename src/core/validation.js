@@ -1,10 +1,25 @@
+function sensitiveName(name) {
+  const key = name
+    .normalize("NFKC")
+    .replace(/[\s._-]/g, "")
+    .toLowerCase();
+  return /^(?:(?:proxy)?authorization|auth|x?apikey|(?:access|refresh|auth|bearer|id|api|session|security)?token|(?:client|api)?secret|secretkey|privatekey|password|passwd|bearer|credentials?)$/.test(
+    key,
+  );
+}
 function endpoint(s) {
   let u = new URL(s.trim());
   if (
     u.username ||
     u.password ||
-    u.search ||
-    u.hash ||
+    /[?#]/.test(u.href) ||
+    decodeURIComponent(u.pathname)
+      .split("/")
+      .some(
+        (part) =>
+          sensitiveName(part.split(/[=:]/, 1)[0]) ||
+          /^(?:sk-|ghp_|github_pat_)[\w-]{12,}/i.test(part),
+      ) ||
     !(
       u.protocol === "https:" ||
       (u.protocol === "http:" &&
@@ -20,10 +35,7 @@ function hasCredential(value) {
     !!value &&
     typeof value === "object" &&
     Object.entries(value).some(
-      ([key, v]) =>
-        /^(authorization|apikey|accesstoken|authtoken|bearertoken|password|token|secret)$/i.test(
-          key.replace(/[-_ ]/g, ""),
-        ) || hasCredential(v),
+      ([key, v]) => sensitiveName(key) || hasCredential(v),
     )
   );
 }

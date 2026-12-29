@@ -3,7 +3,7 @@ const prefix = "extensions.zhiyi.",
 const defaults = {
   base: "",
   model: "",
-  auto: true,
+  auto: false,
   params: "{}",
   prompt:
     "将学术论文的标题和摘要忠实翻译成简体中文。保留公式、符号、模型名和专业缩写。不要总结、解释或输出推理过程。",

@@ -76,3 +76,16 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(pins.setdefault(name, sha), sha, name)
         for name in ("checkout", "setup-node", "setup-python", "upload-artifact", "download-artifact"):
             self.assertIn("actions/" + name, pins)
+
+    def test_draft_only_from_public_upstream_tag(self):
+        source = (Path(__file__).resolve().parents[2] / ".github/workflows/release.yml").read_text("utf-8")
+        draft = source.split("  draft:\n", 1)[1]
+        condition = draft.splitlines()[0]
+        for guard in ["github.event_name == 'push'", "github.ref_type == 'tag'",
+                      "github.repository == 'doladola/zotero-zhiyi'",
+                      "github.event.repository.private == false"]:
+            self.assertIn(guard, condition)
+        self.assertEqual(source.count("contents: write"), 1)
+        self.assertNotIn("actions/checkout@", draft)
+        self.assertIn("--verify-tag --draft", draft)
+        self.assertIn("ref/heads/main", draft)

@@ -16,6 +16,15 @@ import verify
 
 
 class Versions(unittest.TestCase):
+    def test_public_release_excludes_reserved_versions_even_without_tags(self):
+        with patch.object(release, "generate") as generate:
+            for tag in ("v1.0.2", "v1.1.0"):
+                with self.assertRaises(ValueError):
+                    release.generate_public(tag, [])
+            generate.assert_not_called()
+            release.generate_public("v1.1.1", ["v1.0.2"])
+            generate.assert_called_once_with("v1.1.1", previous=["v1.0.2"])
+
     def test_manifest_and_tag_require_the_same_ascii_version(self):
         manifest = json.loads(build.payload()["manifest.json"])
         for value in ("1.2", "1.02.0", "1.2.3.4", "1.2.3-beta", "1.2.3+build",

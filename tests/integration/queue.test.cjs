@@ -253,25 +253,16 @@ for (const kind of [
         if (kind === "redirect") return { ok: false, status: 302 };
         if (kind === "oversize")
           return { ...f.response, headers: { get: () => "99999999" } };
-        if (kind === "bad-json")
-          return {
-            ok: true,
-            json: async () => {
-              throw new SyntaxError("fixture");
-            },
-          };
+        if (kind === "bad-json") return new Response("{");
         if (kind === "filter" || kind === "invalid")
-          return {
-            ok: true,
-            json: async () => ({
-              choices: [
-                {
-                  finish_reason: kind === "filter" ? "content_filter" : "stop",
-                  message: { content: "bad" },
-                },
-              ],
-            }),
-          };
+          return Response.json({
+            choices: [
+              {
+                finish_reason: kind === "filter" ? "content_filter" : "stop",
+                message: { content: "bad" },
+              },
+            ],
+          });
         return { ok: false, status: Number(kind), headers: { get: () => "4" } };
       },
     });
